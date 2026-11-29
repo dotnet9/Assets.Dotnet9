@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1a2d"/>
+      <stop offset="1" stop-color="#1a2940"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3AAA9A"/>
+      <stop offset="1" stop-color="#24766B"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07C160"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <path d="M0 720 C320 600 420 820 760 680 S1240 560 1600 690 V900 H0Z" fill="#0c1e2e" opacity=".9"/>
+  <g font-family="Microsoft YaHei, Segoe UI, sans-serif" fill="#f3f8fb">
+    <text x="120" y="180" font-size="28" fill="#3AAA9A" letter-spacing="4">MARKDOWN TO WECHAT / SANDBOX PIPELINE</text>
+    <text x="120" y="280" font-size="68" font-weight="700">Markdown 一键复制</text>
+    <text x="120" y="360" font-size="68" font-weight="700">到公众号</text>
+    <text x="124" y="430" font-size="25" fill="#a0b8c8">内容沙盒的适配清单与编译管线</text>
+  </g>
+  <g font-family="Consolas, 'Courier New', monospace" font-size="24">
+    <rect x="1020" y="230" width="440" height="52" rx="10" fill="url(#green)" opacity=".9"/>
+    <text x="1044" y="264" fill="#ffffff" font-family="Microsoft YaHei, Segoe UI, sans-serif" font-size="26" font-weight="700">📋 一键复制到公众号</text>
+    <rect x="1060" y="320" width="150" height="40" rx="8" fill="#243447" opacity=".9"/>
+    <text x="1078" y="347" fill="#86EFAC">$$E=mc^2</text>
+    <text x="1216" y="347" fill="#3AAA9A" font-family="Microsoft YaHei, sans-serif">→ 🖼</text>
+    <rect x="1060" y="384" width="150" height="40" rx="8" fill="#243447" opacity=".9"/>
+    <text x="1078" y="411" fill="#F87171">graph TD</text>
+    <text x="1216" y="411" fill="#3AAA9A" font-family="Microsoft YaHei, sans-serif">→ 🖼</text>
+    <rect x="1060" y="448" width="150" height="40" rx="8" fill="#243447" opacity=".9"/>
+    <text x="1078" y="475" fill="#60A5FA">[链接](url)</text>
+    <text x="1216" y="475" fill="#3AAA9A" font-family="Microsoft YaHei, sans-serif">→ [n]</text>
+    <text x="1060" y="540" fill="#a0b8c8" font-family="Microsoft YaHei, sans-serif" font-size="22">代码着色 · 标题色穿透 · CF_HTML</text>
+  </g>
+</svg>
