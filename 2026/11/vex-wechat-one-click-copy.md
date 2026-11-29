@@ -2,9 +2,9 @@
 title: "Markdown 一键复制到公众号：内容沙盒的适配清单与编译管线"
 slug: vex-wechat-one-click-copy
 description: "微信公众号编辑器是个激进的内容沙盒：剥掉 class 与样式表只认内联 style、正文外链不可点、不执行 JS、不认 LaTeX。Vex 把「复制到微信公众号」做成一条适配管线——外链转文末引用、mermaid 与公式离屏渲染为 PNG 内联、代码令牌级语法着色、排版主题逐级标题色穿透，全部零新依赖。附 CF_HTML 剪贴板格式实现与一个在线排版工具的逆向笔记：它的合规徽章是写死的，真正的合规靠按目标平台约束渲染。"
-date: 2026-11-29 21:30:00
-lastmod: 2026-11-29 21:30:00
-cover: 2026/11/vex-wechat-one-click-copy-cover.svg
+date: 2026-11-29 21:01:00
+lastmod: 2026-11-29 21:35:00
+cover: 2026/11/vex-wechat-one-click-copy-cover.png
 categories:
   - .NET
   - Vex
@@ -24,7 +24,7 @@ draft: true
 
 ## 先逆向：在线排版工具是怎么活的
 
-动手前爬了一个在线 Markdown 公众号排版工具（markdown.com.cn/wechat）的全部前端源码——纯静态站点，五个 JS 文件、零依赖、零后端，整个品类的工作方式一眼见底。
+动手前逆向了一个在线 Markdown 公众号排版工具的全部前端源码——纯静态站点、零依赖、零后端，整个品类的工作方式一眼见底。
 
 **它的一切设计围着同一个事实转：公众号编辑器是激进的内容沙盒。** 剥掉 `<style>` 标签、剥掉 class、剥掉 id，只保留**内联 style**；正文外链不可点击（超链接被客户端剥成纯文本）；不执行任何 JavaScript，所以 mermaid 这类靠 JS 渲染的图永远出不来；不认 LaTeX/MathML，公式只剩源码。理解了这一点，它的每个功能都能读出动机。
 
@@ -159,7 +159,6 @@ mermaid 渲染原本长在控件里（后台线程出图 + 缓存 + 主题跟随
 
 ## 参考
 
-- [markdown.com.cn 微信公众号排版工具](https://markdown.com.cn/wechat/)：本文逆向分析的对象，纯前端零依赖实现
 - [CF_HTML Format（Microsoft Docs）](https://learn.microsoft.com/zh-cn/windows/win32/dataxchg/html-clipboard-format)：Windows 剪贴板 HTML 格式的偏移量规范
 - [Mermaider](https://github.com/AtomUICommunity/Mermaider)：纯 .NET 的 mermaid 解析渲染器（无 JavaScript）
 - [CSharpMath](https://github.com/verybadcat/CSharpMath)：LaTeX 数学排版库（Vex 使用 Avalonia 适配版）
