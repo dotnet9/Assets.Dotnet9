@@ -3,7 +3,7 @@ title: "Markdown 一键复制到公众号：内容沙盒的适配清单与编译
 slug: vex-wechat-one-click-copy
 description: "微信公众号编辑器是个激进的内容沙盒：剥掉 class 与样式表只认内联 style、正文外链不可点、不执行 JS、不认 LaTeX。Vex 把「复制到微信公众号」做成一条适配管线——外链转文末引用、mermaid 与公式离屏渲染为 PNG 内联、代码令牌级语法着色、排版主题逐级标题色穿透，全部零新依赖。附 CF_HTML 剪贴板格式实现与一个在线排版工具的逆向笔记：它的合规徽章是写死的，真正的合规靠按目标平台约束渲染。"
 date: 2026-11-29 21:01:00
-lastmod: 2026-12-01 09:40:00
+lastmod: 2026-12-01 06:40:00
 cover: 2026/11/vex-wechat-one-click-copy-cover.png
 categories:
   - .NET

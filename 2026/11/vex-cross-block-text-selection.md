@@ -3,7 +3,7 @@ title: "Avalonia 跨块文本选择：渲染层的选择控制器怎么做"
 slug: vex-cross-block-text-selection
 description: "Avalonia 的 SelectableTextBlock 只能在单块内选择，渲染后的 Markdown 一跨段落、跨列表、跨代码块拖选就断；虚拟化把滚出视口的块回收后，选区和复制更是没人管。Vex 阅读视图自写一个 440 余行的选择控制器：选区只存「块键+偏移」的值不存控件引用，虚拟化回收、流式重建都不丢；命中测试先块后字符两级走 TextLayout；表格按单元格展开成子块，复制对齐网页语义。顺带一个坐标口径的实锤案例：漏一次文档→本地转换，同一个点偏移错位 41 个字符。"
 date: 2026-11-29 17:30:14
-lastmod: 2026-12-01 09:40:00
+lastmod: 2026-12-01 06:40:00
 cover: 2026/11/vex-cross-block-text-selection-cover.png
 categories:
   - .NET
