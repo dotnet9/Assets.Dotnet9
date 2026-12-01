@@ -19,9 +19,13 @@ draft: true
 
 这个系列的前四篇都在编辑器的"性能与交互外围"打转：[回写端每键 22×](https://codewf.com/2026/11/vex-editor-dirty-block-writeback)、[流式渲染 177×](https://codewf.com/2026/11/vex-streaming-markdown-frozen-prefix-remend)、[跨块选择](https://codewf.com/2026/11/vex-cross-block-text-selection)、[一键进公众号](https://codewf.com/2026/11/vex-wechat-one-click-copy)。这一篇回到所有人第一眼看到的地方——**即时编辑本身**：像 Typora 那样，在一个"看起来是渲染结果"的界面上直接打字。
 
+![Vex 即时编辑：标题、段落、待办列表连续键入](vex-block-editor-state-machine-muya-intro-overview.gif)
+
+![Vex 即时编辑：标题、段落、待办列表连续键入](vex-block-editor-state-machine-muya-intro-overview.gif)
+
 先说清楚这个体验的模型基础。即时编辑的界面里没有一个"大文本框"，文档是一列**块**的列表：一个段落一块、一个标题一块、引用和列表各有自己的组织方式。你敲下的每一个键，都可能只是改某个块的文本，也可能改变"块"这个结构本身——回车把一块拆成两块，退格把两块合并成一块，行首敲 `# ` 把段落变成标题。**结构变化和文本编辑混在同一条按键流水线上**，这就是即时编辑的全部难点。
 
-Vex 的解法是把这条流水线的"结构判决"部分抽成一个零 UI 依赖的纯逻辑层：`MarkdownBlockEditorCore`，301 行，语义对齐 Mark Text 的 muya 模型（MIT），49 个纯模型单测把键盘矩阵钉死。这篇讲它的状态机怎么设计、每条规则为什么长那样，以及哪些 C# 细节能搬走。
+Vex 的解法是把这条流水线的"结构判决"部分抽成一个零 UI 依赖的纯逻辑层：`MarkdownBlockEditorCore`，语义对齐 [Mark Text](https://github.com/marktext/marktext) 的 [muya](https://github.com/marktext/muya) 模型（[MIT](https://github.com/marktext/marktext/blob/develop/LICENSE)），纯模型单测把键盘矩阵钉死。这篇讲它的状态机怎么设计、每条规则为什么长那样，以及哪些 C# 细节能搬走。
 
 ## 基础：块模型与"焦点指令"
 
@@ -87,6 +91,10 @@ for (var following = index + 2; following < _models.Count; following++)
 
 `Source` 是解析器在载入时给每个顶层块记的源码快照，**同一个列表的三项共享同一个 Source 引用**。用引用相等（`ReferenceEquals`）而不是值比较做分组判定，比任何字符串比较都便宜，而且不可能把恰好内容相同的两个独立列表误合成一组——引用是解析结构给的，不是内容凑出来的。遇到不同 Source 或者缩进层级变了（子列表不算同层），循环立刻断开。
 
+回车拆块在真实界面里的样子（光标落在「采样率与触发阈值」之后，回车后文本进新段落，随后直接续写）：
+
+![回车拆块](vex-block-editor-state-machine-muya-enter-split.gif)
+
 ## 退格的两段决策
 
 退格在块首按下时，做一个两段决策：
@@ -102,6 +110,14 @@ flowchart TD
 ```
 
 第一段是**降级**：标题块首退格，先退掉标题身份（变成普通段落），再退格才会谈合并——"退两下回到正文"的 Typora 语义。第二段是**合并**：段落的块首退格把当前块并进前一个块，光标落在合并点（前块原文本长度处）。
+
+退格合并的实机演示——先回车拆出第二段，块首退格把两段并回一段：
+
+![退格合并](vex-block-editor-state-machine-muya-backspace-merge.gif)
+
+标题块首退格则是降级而非合并——退掉标题身份回到正文，再退才谈合并：
+
+![标题块首退格降级](vex-block-editor-state-machine-muya-heading-demote.gif)
 
 设计上值得注意的是最后那个 `return null`。状态机不是万能的：首块没有前邻、前块是代码块——这些情况下它明确表态"我处理不了"，UI 层就执行自己默认的退格行为。**逻辑层对能力边界诚实，调用方才敢把默认行为安全地接在 null 后面**。`MergeForward`（Delete 键在块末）是同一套决策的镜像：与下一块合并，光标落合并点。
 
@@ -141,11 +157,23 @@ model.QuoteDepth = kind == MarkdownBlockKind.Quote ? Math.Max(1, model.QuoteDept
 
 这条不变式还有个次生好处：转换操作完全无状态。判断"能不能转"和"转成什么"只看当前的 Kind 和传入参数，不需要回忆这个块的历史——状态机的每一步都是干净的。
 
+块首标记转换在真实界面里的一次连贯演示：`# ` 转标题（字号当场跳变）、回车拆出新段落、`1. ` 起有序列表、回车编号自动递增到 2：
+
+![块首标记转换与列表编号](vex-block-editor-state-machine-muya-marker-convert.gif)
+
+待办列表也能一个标记直达——`[] ` + 空格转出复选框项：
+
+![任务列表标记](vex-block-editor-state-machine-muya-task-list.gif)
+
 ## 围栏补全：``` + 回车直接进源码
 
 围栏代码块的入口是独立的：已提交的 ` ``` ` 或 ` ```csharp ` 输入加回车，段落直接转成代码块——语言取标记里的 lang，正文清空，光标归零，**直接进入源码编辑态**（Typora 的行为：敲完 ``` 回车，光标已经在代码块里面了）。
 
 参与条件同样收得紧：只有纯段落能转（引用里的 ``` 是引用的文字），lang 不含空格。转出后走的是代码块的编辑路径——回车不再拆块（前面说的硬规则），整个状态机对代码块的态度始终如一。
+
+围栏补全的实际演示：敲 ```csharp 回车，光标直接落进代码块源码编辑：
+
+![围栏补全](vex-block-editor-state-machine-muya-fence-completion.gif)
 
 ## 键盘矩阵怎么测：49 个纯模型单测
 
