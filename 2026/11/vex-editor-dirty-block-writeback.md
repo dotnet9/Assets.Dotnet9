@@ -3,7 +3,7 @@ title: "Markdown 编辑器每键 22× 提速：脏块回写替代全文序列化
 slug: vex-editor-dirty-block-writeback
 description: "长文档打字卡的根因不在解析端，在回写端——每键把整篇 Markdown 从块模型序列化两遍。改成只重算被编辑的脏块片段拼回缓存全文，229KB 文档每键 1.76ms 降到 0.08ms，内存分配降 14×"
 date: 2026-11-22 10:30:00
-lastmod: 2026-11-22 14:10:00
+lastmod: 2026-12-01 09:40:00
 cover: 2026/11/vex-editor-dirty-block-writeback-cover.svg
 categories:
   - .NET
@@ -21,6 +21,22 @@ Vex 的即时编辑模式里，几百段的文档连续打字，跟手程度肉�
 第一反应是去优化解析：Markdown 编辑器卡，谁不先怀疑解析器。实测下来发现方向反了——**整篇文档解析只发生在载入和结构变化时，每键热路径上根本没有解析**。每键只做一件事：改一个块模型的 `Text` 属性。
 
 真正每键都在跑的，是它的反面——**把块模型序列化回 Markdown 文本**。这篇就讲这一刀怎么定位、怎么砍、砍完之后压测又抓出了什么。
+
+## 0、基础：先学会算 string 的分配账
+
+讲优化前先补一块地基：**string 在 C# 里不可变**，任何"修改"都是造一个新对象。`a + b`、`Substring`、`string.Concat`，每个都在堆上分配一块新的连续内存，把字符原样拷进去——20KB 的字符串拼一次，就是 20KB 的新分配。单次无所谓，每键热路径上就是 GC 的持续压力。
+
+两件测量工具贯穿本篇与整个系列：
+
+```csharp
+var start = GC.GetTotalAllocatedBytes(precise: true);
+var sw = Stopwatch.StartNew();
+RunScenario();
+sw.Stop();
+var allocated = GC.GetTotalAllocatedBytes(precise: true) - start;
+```
+
+`GC.GetTotalAllocatedBytes(precise: true)` 返回进程启动以来的**累计分配字节数**（不是当前占用），前后一减就是这段代码的真实分配总量；耗时用 `Stopwatch.GetElapsedTime(startTimestamp)` 拿 TimeSpan，别自己拿毫秒数做减法丢精度。后面所有数字都出自这对组合——**性能优化的第一步不是改代码，是让分配和耗时可测量**。
 
 ## 瓶颈不在解析端，在回写端
 
