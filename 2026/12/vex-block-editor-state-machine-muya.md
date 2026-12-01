@@ -3,7 +3,7 @@ title: "块编辑状态机：Typora 式即时编辑的模型层"
 slug: vex-block-editor-state-machine-muya
 description: "Typora 式即时编辑的模型层是一个块级状态机：回车拆块、退格合并降级、块首标记转换、围栏补全、有序列表编号自动递增。Vex 把它做成零 UI 依赖的纯逻辑层（语义对齐 Mark Text 的 muya），键盘矩阵用纯模型单测钉死。讲清焦点指令的设计、标记清理的不变式，和 IME 下按键归一化的坑。"
 date: 2026-12-01 06:02:00
-lastmod: 2026-12-01 06:49:30
+lastmod: 2026-12-01 19:40:00
 cover: 2026/12/vex-block-editor-state-machine-muya-cover.png
 categories:
   - .NET
@@ -19,7 +19,6 @@ draft: true
 
 这个系列的前四篇都在编辑器的"性能与交互外围"打转：[回写端每键 22×](https://codewf.com/2026/11/vex-editor-dirty-block-writeback)、[流式渲染 177×](https://codewf.com/2026/11/vex-streaming-markdown-frozen-prefix-remend)、[跨块选择](https://codewf.com/2026/11/vex-cross-block-text-selection)、[一键进公众号](https://codewf.com/2026/11/vex-wechat-one-click-copy)。这一篇回到所有人第一眼看到的地方——**即时编辑本身**：像 Typora 那样，在一个"看起来是渲染结果"的界面上直接打字。
 
-![Vex 即时编辑：标题、段落、待办列表连续键入](vex-block-editor-state-machine-muya-intro-overview.gif)
 
 ![Vex 即时编辑：标题、段落、待办列表连续键入](vex-block-editor-state-machine-muya-intro-overview.gif)
 
@@ -59,7 +58,7 @@ public BlockEditResult? MergeForward(int index);
 public bool ConvertBlock(int index, MarkdownBlockKind kind, int headingLevel = 0, ...);
 ```
 
-`Changed` 告诉 UI 要不要重建块视图，`FocusIndex + Caret` 告诉 UI 光标该落哪。**逻辑层不做任何 UI 的事**——不碰焦点、不触发重绘、不持有控件引用。这个设计换来的东西很实在：49 个单测全部是 `new MarkdownBlockEditorCore(models)` 直接断言，不需要 headless 平台、不需要窗口、跑起来毫秒级；同一个核心类在阅读视图的列表编辑、即时编辑、表格单元格三处 UI 里复用，逻辑只有一份。
+`Changed` 告诉 UI 要不要重建块视图，`FocusIndex + Caret` 告诉 UI 光标该落哪。**逻辑层不做任何 UI 的事**——不碰焦点、不触发重绘、不持有控件引用。这个设计换来的东西很实在：67 个单测全部是 `new MarkdownBlockEditorCore(models)` 直接断言，不需要 headless 平台、不需要窗口、跑起来毫秒级；同一个核心类在阅读视图的列表编辑、即时编辑、表格单元格三处 UI 里复用，逻辑只有一份。
 
 ## 回车的四种命运
 
@@ -161,7 +160,7 @@ model.QuoteDepth = kind == MarkdownBlockKind.Quote ? Math.Max(1, model.QuoteDept
 
 ![块首标记转换与列表编号](vex-block-editor-state-machine-muya-marker-convert.gif)
 
-待办列表也能一个标记直达——`[] ` + 空格转出复选框项：
+待办列表也能一个标记直达——`[] ` + 空格当场转出复选框项，回车自动续项：
 
 ![任务列表标记](vex-block-editor-state-machine-muya-task-list.gif)
 
@@ -169,13 +168,13 @@ model.QuoteDepth = kind == MarkdownBlockKind.Quote ? Math.Max(1, model.QuoteDept
 
 围栏代码块的入口是独立的：已提交的 ` ``` ` 或 ` ```csharp ` 输入加回车，段落直接转成代码块——语言取标记里的 lang，正文清空，光标归零，**直接进入源码编辑态**（Typora 的行为：敲完 ``` 回车，光标已经在代码块里面了）。
 
-参与条件同样收得紧：只有纯段落能转（引用里的 ``` 是引用的文字），lang 不含空格。转出后走的是代码块的编辑路径——回车不再拆块（前面说的硬规则），整个状态机对代码块的态度始终如一。
+参与条件同样收得紧：只有纯段落能转（引用里的 ``` 是引用的文字），lang 不含空格——也不含反引号（CommonMark 规定 info string 出现反引号就不是合法围栏开头，这条同时堵住上游任何污染把脏语言写进模型的口子）。转出后走的是代码块的编辑路径——回车不再拆块（前面说的硬规则），整个状态机对代码块的态度始终如一。
 
 围栏补全的实际演示：敲 ```csharp 回车，光标直接落进代码块源码编辑：
 
 ![围栏补全](vex-block-editor-state-machine-muya-fence-completion.gif)
 
-## 键盘矩阵怎么测：49 个纯模型单测
+## 键盘矩阵怎么测：67 个纯模型单测
 
 这套状态机的测试方式是它设计的直接收益。因为零 UI 依赖，测试就是"构造块列表 → 调一个方法 → 断言模型与焦点指令"：
 
@@ -189,7 +188,7 @@ Assert.Equal("he", core.Blocks[0].Text);
 Assert.Equal("llo", core.Blocks[1].Text);
 ```
 
-49 个用例把键盘矩阵钉成一张表：每种块 × 每个键 × 光标位置（块首/块中/块末/越界），外加一条 `Enter_OnDemoDocument_TyporaFlow` 的组合用例——按真实 Typora 操作序列连敲一整段，逐键断言块列表形状。越界下标、空文档、代码块拒绝，全部有对应用例。改任何一条规则，矩阵里受影响的格子当场变红。
+67 个用例把键盘矩阵钉成一张表：每种块 × 每个键 × 光标位置（块首/块中/块末/越界），外加一条 `Enter_OnDemoDocument_TyporaFlow` 的组合用例——按真实 Typora 操作序列连敲一整段，逐键断言块列表形状。越界下标、空文档、代码块拒绝、围栏语言的合法性，全部有对应用例。改任何一条规则，矩阵里受影响的格子当场变红。
 
 IME 是矩阵之外单独的一个坑。中文输入法的组合键在 Avalonia 里走的是 `Key.ImeProcessed`，如果状态机只认 `Key.Enter`，IME 激活期间的回车就静默失效。修法在 UI 层做一次归一化——把 `PhysicalKey` 映射回稳定的 `Key` 口径再交给状态机，状态机本身对 IME 无感知。**归一化在边界做，不要让每个业务分支都学一遍 IME**。
 
@@ -216,7 +215,7 @@ IME 是矩阵之外单独的一个坑。中文输入法的组合键在 Avalonia 
 
 ### Clamp 一切外来下标
 
-`Enter` 的第一行就是 `caret = Math.Clamp(caret, 0, model.Text.Length)`。状态机的下标来自 UI（用户光标）、来自测试（手写越界值）、来自撤销恢复（旧快照的偏移），来源不可信就统一钳制。49 个用例里专门有一条 `Enter_CaretClampedToTextLength`——防御写在入口一行，比散在每个分支里的 if 都干净。
+`Enter` 的第一行就是 `caret = Math.Clamp(caret, 0, model.Text.Length)`。状态机的下标来自 UI（用户光标）、来自测试（手写越界值）、来自撤销恢复（旧快照的偏移），来源不可信就统一钳制。67 个用例里专门有一条 `Enter_CaretClampedToTextLength`——防御写在入口一行，比散在每个分支里的 if 都干净。
 
 ### 判定顺序即优先级
 
