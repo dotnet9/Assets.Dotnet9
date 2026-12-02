@@ -17,7 +17,9 @@ tags:
 draft: true
 ---
 
+![封面](vex-block-editor-state-machine-muya-cover.svg)
 这个系列的前四篇都在编辑器的"性能与交互外围"打转：[回写端每键 22×](https://codewf.com/2026/11/vex-editor-dirty-block-writeback)、[流式渲染 177×](https://codewf.com/2026/11/vex-streaming-markdown-frozen-prefix-remend)、[跨块选择](https://codewf.com/2026/11/vex-cross-block-text-selection)、[一键进公众号](https://codewf.com/2026/11/vex-wechat-one-click-copy)。这一篇回到所有人第一眼看到的地方——**即时编辑本身**：像 Typora 那样，在一个"看起来是渲染结果"的界面上直接打字。
+
 
 
 ![Vex 即时编辑：标题、段落、待办列表连续键入](vex-block-editor-state-machine-muya-intro-overview.gif)
