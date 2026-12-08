@@ -1,7 +1,7 @@
 ---
 title: "界面要紧凑还是宽松？一个开关全换"
 slug: vex-density-token-engine
-description: "点一下「紧凑」，全应用 278 处引用在同一个渲染帧里换装。9 张手绘插画讲完 Avalonia 资源系统：DynamicResource 是直播不是拍照、SetItems 把 112 次赋值合并成一次广播、资源槽是类型化的储物柜，以及三个我们亲手踩出来的坑。"
+description: "点一下「紧凑」，全应用 278 处引用一次广播同步换装。9 张手绘插画讲完 Avalonia 资源系统：DynamicResource 是直播不是拍照、SetItems 把 112 次赋值合并成一次广播、资源槽是类型化的储物柜，以及三个我们亲手踩出来的坑。"
 date: 2026-12-08 06:10:00
 lastmod: 2026-12-08 06:44:00
 cover: 2026/12/vex-density-token-engine-cover.png
@@ -17,17 +17,17 @@ draft: true
 
 我们有一个桌面应用，外观菜单里有个不起眼的三档开关：紧凑、正常、宽松。
 
-点一下「紧凑」，奇迹发生在同一个渲染帧里：标题变小、按钮变矮、间距收紧——全应用 278 处引用同时换装。没有重启，没有闪烁，也没有控件排队逐个变。
+点一下「紧凑」，整个软件跟着换了气质：标题变小、按钮变矮、间距收紧——全应用 278 处引用同时换装。没有重启，没有闪烁，也没有控件排队逐个变。
 
 ![第 1 拍](vex-density-token-engine-d01.png)
 
-这一帧背后，是 112 个资源键和恰好一次广播。这篇文章把它讲透：资源系统怎么运作、CSS 变量怎么翻译成 C#、广播为什么要恰好一次，以及三个我们亲手踩出来的坑。
+这次全应用换装的背后，是 112 个资源键和恰好一次广播。这篇文章把它讲透：资源系统怎么运作、CSS 变量怎么翻译成 C#、广播为什么要恰好一次，以及三个我们亲手踩出来的坑。
 
-先把地基讲清楚。Avalonia 的资源系统是一本全局字典：键值对挂在应用级字典里，任何控件都能伸手来拿。拿的方式有两种——`StaticResource` 是拍照：装载时取一次值，定格，之后资源怎么变跟它没关系。`DynamicResource` 是直播：订阅资源键，字典一变，引用处自动重算、重绘。
+先把地基讲清楚。[Avalonia 的资源系统](https://docs.avaloniaui.net/docs/app-development/resources)是一本全局字典：键值对挂在应用级字典里，任何控件都能伸手来拿。拿的方式有两种——`StaticResource` 是拍照：装载时取一次值，定格，之后资源怎么变跟它没关系。`DynamicResource` 是直播：订阅资源键，字典一变，引用处自动重算、重绘，[官方文档](https://docs.avaloniaui.net/docs/xaml/markup-extensions)给它的定位很直白：资源在运行时变化，值就自动更新。
 
 ![第 2 拍](vex-density-token-engine-d02.png)
 
-写过 CSS 的话一句话就懂：资源字典就是 `:root` 里的变量表，`DynamicResource` 就是 `var()`。密度切换恰好是直播型需求——换档那一刻，所有引用必须一起动。
+这套机制不是 Avalonia 发明的，[WPF 时代就有](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/dynamicresource-markup-extension)，微软文档描述它的查找发生在运行时（run-time lookup）。写过 CSS 的话一句话就懂：资源字典就是 `:root` 里的变量表，`DynamicResource` 就是 `var()`。密度切换恰好是直播型需求——换档那一刻，所有引用必须一起动。
 
 原型是网页做的：`density.css` 里三档各一张变量表，`[data-density="compact"]` 一挂，全页换装。这本 CSS 是脚本生成的生成物，源头是一份规则文档（ruleVersion 7）——规格只有一份，原型和实现都是它的下游，谁也不会跟谁漂移。
 
@@ -67,7 +67,7 @@ resources["VexZoomDockSliderWidth"] = hMd * 1.875;  // 派生：缩放坞拖动�
 ((ResourceDictionary)app.Resources).SetItems(resources);
 ```
 
-为什么强调它？往全局字典里逐键赋值，每个键就是一次变更通知——112 个键就是 112 次「资源变了」，全应用的失效重排跟着来 112 轮。看一眼 `SetItems` 的源码，答案写在结构里：先把 112 个键全部写进字典，最后在 `finally` 里只广播一次。112 次赋值，一次通知。
+为什么强调它？往全局字典里逐键赋值，每个键就是一次变更通知——112 个键就是 112 次「资源变了」，全应用的失效重排跟着来 112 轮。看一眼 [SetItems 的源码](https://github.com/AvaloniaUI/Avalonia/blob/master/src/Avalonia.Base/Controls/ResourceDictionary.cs)，答案写在结构里：先把 112 个键全部写进字典，最后在 `finally` 里只广播一次。112 次赋值，一次通知。
 
 ![第 5 拍](vex-density-token-engine-d05.png)
 
@@ -104,7 +104,7 @@ resources["VexDensityCornerRadiusMd"] = new CornerRadius(8); // Thickness 同理
 
 规律就此定型：凡是要「跟着变」的地方，取一次值的写法注定过期，必须走绑定。
 
-**坑三：资源沿视觉树流动，树挂错，资源断供。**
+**坑三：资源沿逻辑树流动，树挂错，资源断供。**
 
 Mermaid 图表卡片在启动时吃不到密度资源。排查发现是挂接顺序问题：旧内容没从容器上摘下来就往新结构上挂——Avalonia 不允许一个控件同时有两个视觉父级。修复一行：
 
@@ -112,7 +112,7 @@ Mermaid 图表卡片在启动时吃不到密度资源。排查发现是挂接顺
 border.Child = null; // 先摘离，再挂入
 ```
 
-`DynamicResource` 的解析路径是沿视觉树逐级向上找资源字典——水管沿树铺设，控件没挂在树上，或者挂错了树，水就到不了它家。UI 框架里「样式没生效」的问题，先查树，再查样式。
+`DynamicResource` 的解析路径是沿逻辑树逐级向上找资源字典——[官方文档](https://docs.avaloniaui.net/docs/app-development/resource-dictionary)写明了路径：从标记所在层级起，沿逻辑控件树向上搜索资源键。水管沿树铺设，控件没挂在树上，或者挂错了树，水就到不了它家。UI 框架里「样式没生效」的问题，先查树，再查样式。
 
 ![第 7 拍](vex-density-token-engine-d07.png)
 
@@ -142,8 +142,11 @@ border.Child = null; // 先摘离，再挂入
 
 **参考**
 
-- [Avalonia 资源文档](https://docs.avaloniaui.net/docs/concepts/resources)：资源字典与 DynamicResource 的官方说明
-- [ResourceDictionary.SetItems](https://reference.avaloniaui.net/api/avalonia.controls/resourcedictionary/setitems/)：批量合入、一次通知的接口
-- [CornerRadius 结构](https://reference.avaloniaui.net/api/avalonia/cornerradius/)：类型化几何值，资源槽按类型收货
-- [CSS 自定义属性](https://developer.mozilla.org/zh-CN/docs/Web/CSS/Using_CSS_custom_properties)：var() 与 calc()，原型侧的规格层
+- [Avalonia 资源文档](https://docs.avaloniaui.net/docs/app-development/resources)：资源系统总览，DynamicResource 与 StaticResource 的取舍
+- [Avalonia 标记扩展](https://docs.avaloniaui.net/docs/xaml/markup-extensions)：DynamicResource「资源变化即自动更新」的官方说明
+- [ResourceDictionary 源码（GitHub）](https://github.com/AvaloniaUI/Avalonia/blob/master/src/Avalonia.Base/Controls/ResourceDictionary.cs)：SetItems 全部写完、`finally` 里只广播一次
+- [WPF DynamicResource 标记扩展（Microsoft Learn）](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/dynamicresource-markup-extension)：这套机制的概念源头，查找即运行时查找
+- [资源解析路径（Avalonia 文档）](https://docs.avaloniaui.net/docs/app-development/resource-dictionary)：沿逻辑控件树向上搜索资源键
+- [CornerRadius 源码（GitHub）](https://github.com/AvaloniaUI/Avalonia/blob/master/src/Avalonia.Base/CornerRadius.cs)：类型化几何值，资源槽按类型收货
+- [CSS 自定义属性（MDN）](https://developer.mozilla.org/zh-CN/docs/Web/CSS/Using_CSS_custom_properties)：var() 与 calc()，原型侧的规格层
 - [Vex](https://github.com/dotnet9/Vex)：文中引擎落地的仓库
