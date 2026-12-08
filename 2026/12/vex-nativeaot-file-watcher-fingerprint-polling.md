@@ -2,8 +2,8 @@
 title: "AOT 之后，FileSystemWatcher 罢工了"
 slug: vex-nativeaot-file-watcher-fingerprint-polling
 description: "NativeAOT 发布后，程序会在用户保存文件的瞬间随机消失——fail-fast、无托管栈、无法复现。11 张手绘插画讲完这个坑：怎么定位、怎么查证、怎么止损，以及实测数字。"
-date: 2026-12-07 09:00:00
-lastmod: 2026-12-07 23:30:00
+date: 2026-12-07 05:45:00
+lastmod: 2026-12-08 06:10:00
 cover: 2026/12/vex-nativeaot-file-watcher-fingerprint-polling-cover.png
 categories:
   - .NET
@@ -25,7 +25,7 @@ draft: true
 
 ![第 2 拍](vex-nativeaot-file-watcher-fingerprint-polling-aot02.png)
 
-证据是拿到的：给所有事件处理器包一层守卫，崩溃时把异常打进崩溃目录。结论——崩在事件分派时机，**我们的处理器根本没来得及执行**。崩点在更深的位置：它内部分派层，无栈，无法继续深挖。
+证据是拿到的：给所有事件处理器包一层守卫，崩溃时把异常打进崩溃目录。守卫全程零命中——但事后复盘，当时守卫覆盖得并不完整（文件树监视器的处理器包了，单文件监视的两个处理器一直裸奔），所以「我们的代码无辜」并没有被证明。能确定的只有一条：崩点在我们看不见的位置，无栈，无法继续深挖。
 
 ![第 3 拍](vex-nativeaot-file-watcher-fingerprint-polling-aot03.png)
 
@@ -33,7 +33,7 @@ draft: true
 
 ![核查卡](vex-nativeaot-file-watcher-fingerprint-polling-aot03b.png)
 
-查证结果要说清楚：**不是**「FileSystemWatcher 在 NativeAOT 下不能用」——官方限制清单没有这条，dotnet/runtime 也没有同类报告；唯一一例「AOT 下不触发」（#95811）最后证明与应用自身的生命周期有关。倒是有一条官方设计行为必须记住：事件回调跑在线程池上，**未捕获的异常会终止整个进程**（#41737）——JIT 下你能看到栈，AOT 下栈没了，就成了一张白纸。
+查证结果要说清楚：**不是**「FileSystemWatcher 在 NativeAOT 下不能用」——官方限制清单没有这条，dotnet/runtime 也没有同类报告；唯一一例「AOT 下不触发」（#95811）最后证明与应用自身的生命周期有关。倒是有三条有出处的旧账要背：官方文档明说**一次保存可能触发多次 Changed**（NTFS 把数据和元数据分开提交）；线程池回调里**未捕获的异常会终止整个进程**（#41737）——这是设计行为不是 FSW 的错，应用自己的处理器必须自兜底，dotnet watch 团队都栽在这上面（#56578）；缓冲区溢出后 FSW 会**静默停止抛事件**，这是官方确认的 SDK bug（#81226）。JIT 下出了事你能看到栈，AOT 下栈没了，就成了一张白纸。
 
 所以局面是：一个随机出现、直接杀进程、无栈无法定位的崩溃，卡在我们不可控的分派层里。修不了的东西不修，绕。
 
@@ -70,7 +70,7 @@ private string? ComputeFingerprint()
 
 ![第 8 拍](vex-nativeaot-file-watcher-fingerprint-polling-aot08.png)
 
-**写在最后。** 三条能搬走的：崩溃无栈时，先包一层守卫拿现场，再谈修复——我们的守卫没抓到罪证，但它排除了我们自己的代码，这一步排除本身就有价值；`RuntimeFeature.IsDynamicCodeSupported` 是 AOT 分叉的标准开关；事件回调的未捕获异常是进程级事故（#41737），守卫包裹要成为默认。AOT 不是地雷阵——只是有些捷径，要换成大路。
+**写在最后。** 三条能搬走的：崩溃无栈时，先包一层守卫拿现场，再谈修复——只是守卫要在崩溃发生前就覆盖全部事件处理器，事后补的守卫没有排除能力（我们的守卫没抓到罪证，也不敢说排除了自己）；`RuntimeFeature.IsDynamicCodeSupported` 是 AOT 分叉的标准开关；事件回调的未捕获异常是进程级事故（#41737），守卫包裹要成为默认。AOT 不是地雷阵——只是有些捷径，要换成大路。
 
 这个方案已在开源的 Vex 里落地（文件树周期刷新兜底）。Vex 是开源的（MIT），[官网](https://vex.codewf.com)可以下载，[源码在 GitHub](https://github.com/dotnet9/Vex)，同主线前情：[《让 .NET 11 NativeAOT 跑在 Windows 7 x64 上》](https://codewf.com/2026/11/vex-win7-nativeaot-compat)。
 
@@ -80,5 +80,8 @@ private string? ComputeFingerprint()
 - [dotnet/runtime #41737](https://github.com/dotnet/runtime/issues/41737)：FileSystemWatcher 事件处理器未捕获异常会终止进程
 - [dotnet/runtime #95811](https://github.com/dotnet/runtime/issues/95811)：「AOT 下不触发」的报告与官方复现结论
 - [dotnet/runtime #92687](https://github.com/dotnet/runtime/issues/92687)：NativeAOT 崩溃诊断能力弱（无 dump）
+- [FileSystemWatcher.Changed 事件（Microsoft Learn）](https://learn.microsoft.com/en-us/dotnet/api/system.io.filesystemwatcher.changed)：官方明说单次操作可能触发多次
+- [dotnet/runtime #81226](https://github.com/dotnet/runtime/issues/81226)：溢出异常后静默停止抛事件（官方确认）
+- [dotnet/sdk #56578](https://github.com/dotnet/sdk/issues/56578)：FSW 线程池回调异常终止 dotnet watch 的实锤案例
 - [PollingFileChangeToken](https://learn.microsoft.com/dotnet/api/microsoft.extensions.fileproviders.physical.pollingfilechangetoken)：微软自家的轮询兜底
 - [Vex](https://github.com/dotnet9/Vex)：文中方案落地的仓库

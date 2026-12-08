@@ -138,6 +138,8 @@ border.Child = null; // 先摘离，再挂入
 
 三、不变量交给门禁。「恰好一次通知」「主题切换零通知」这种数字约束，注释守不住，计数器断言守得住。规格用生成物，一份真值，原型与实现各自消费，谁也不跟谁漂移。
 
+你也在资源系统上踩过坑吗——拍照直播、类型装箱，还是别的形态？评论区聊聊。
+
 这个引擎在开源的 Vex 里落地（外观菜单里的「界面密度」三档）。Vex 是开源的（MIT），[官网](https://vex.codewf.com)可以下载，[源码在 GitHub](https://github.com/dotnet9/Vex)，同主线前情：[《流式 Markdown 渲染 177× 提速》](https://codewf.com/2026/11/vex-streaming-markdown-frozen-prefix-remend)、[《让 .NET 11 NativeAOT 跑在 Windows 7 x64 上》](https://codewf.com/2026/11/vex-win7-nativeaot-compat)。
 
 **参考**
