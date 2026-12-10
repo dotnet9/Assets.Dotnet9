@@ -3,13 +3,9 @@ title: "Windows 7 上的 .NET Native AOT 启动崩溃：别先怪字体，先对
 slug: dotnet-native-aot-win7-skia-dependency
 description: "一次 Avalonia 桌面应用 Win7 启动崩溃的排查复盘：从字体和 .NET 版本误判，到 SkiaSharp、HarfBuzzSharp、Svg.Skia 与 Native AOT 原生资产的依赖对齐。"
 date: 2026-09-23 19:59:14
-lastmod: 2026-11-21 16:00:00
+lastmod: 2026-12-11 00:50:00
 cover: 2026/09/dotnet-native-aot-win7-skia-dependency-cover.svg
 banner: false
-outdated: true
-outdatedMessage: "本文“对齐 SkiaSharp 等渲染依赖版本即可解决 Win7 崩溃”的结论已过时：.NET 11 NativeAOT 可通过 VC-LTL + YY-Thunks + 垫片 DLL 跑在 Win7 x64 上，无需冻结 NuGet 包版本。"
-outdatedLink: /2026/11/vex-win7-nativeaot-compat
-outdatedLinkText: "查看最新解读：Vex 2.2.0.0：让 .NET 11 NativeAOT 跑在 Windows 7 x64 上"
 categories:
   - .NET
   - Avalonia UI
@@ -139,6 +135,8 @@ SVG 相关组件还会继续依赖同一套 Skia 生态。只升级其中一个�
 
 本次实际恢复到兼容组合：SkiaSharp 3.119.4、HarfBuzzSharp 8.3.1.3、Svg.Skia 5.1.1，并将一处依赖 SkiaSharp 4 专用构造方式的绘制逻辑改为兼容基线支持的路径 API。
 
+这个组合后来变成了硬约束。反汇编 17 个版本的 libSkiaSharp.dll：3.x 用普通 `LoadLibraryW` 加载 dwrite.dll；4.x（4.148.0～4.159.0 全部）改用 `LoadLibraryExW(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` 且无回退——微软文档标注该标志在 Win7 上需要 KB2533623（后由 KB3063858 取代），全新安装的 SP1 没有，DirectWrite 初始化失败、字体管理器返回 NULL，启动即崩。另外 Svg.Skia 5.2.0 起最低要求 SkiaSharp 4.148.0（Svg.Controls.Skia.Avalonia 12.0.0.14 起跟随 5.2 系），传递依赖随时会把这个基线抬走——必须显式钉住。
+
 这里的重点不是记住几个版本号，而是理解：
 
 > UI 框架、托管绑定、原生资产和绘制 API 必须作为一个版本集合升级。
@@ -228,10 +226,10 @@ dotnet publish DemoApp.csproj -c Release -f net10.0-windows -r win-x64 `
 <PackageReference Include=”YY-Thunks” />
 ```
 
-此外，如果发布目录里还有第三方预编译 DLL（比如 SkiaSharp 的 `libSkiaSharp.dll`）也引入了 Win8+ API Set，VC-LTL/YY-Thunks 管不到它们——需要额外提供一个同名垫片 DLL 放在 exe 旁边，用旧系统已有的 API 模拟缺失的函数。
+此外，第三方预编译 DLL（比如 SkiaSharp 的 `libSkiaSharp.dll`）VC-LTL/YY-Thunks 管不到，只能靠选版本解决：停在 3.119.4 的原生库不导入 Win8+ API Set，加载 DirectWrite 走的也是 Win7 原生支持的路径；4.x 则两条都占——api-set 导入，加上需要系统补丁的加载标志，后者没有任何用户态的绕法。
 
 小结一下：遇到”新系统正常、旧系统崩溃”，先确认失败发生在哪一层，再核对托管绑定、native assets、RID 和发布目录，通常比先换字体更接近答案。多查一层 PE 导入表——有些问题藏在运行时本体里，光换库版本看不出来。
 
 ## 6. 后续进展
 
-这篇文章的 SkiaSharp/HarfBuzzSharp 版本对齐解决了渲染链的加载问题，但后来的分析发现，.NET AOT 运行时 PAL 自身也静态引入了 Win8+ 的 `WaitOnAddress`/`WakeByAddressSingle`。完整的三层方案（VC-LTL + YY-Thunks + 垫片 DLL）和实测数据见：[Vex 2.2.0.0：让 .NET 11 NativeAOT 跑在 Windows 7 x64 上](/2026/11/vex-win7-nativeaot-compat)。
+这篇文章的 SkiaSharp/HarfBuzzSharp 版本对齐解决了渲染链的加载问题，但后来的分析发现，.NET AOT 运行时 PAL 自身也静态引入了 Win8+ 的 `WaitOnAddress`/`WakeByAddressSingle`。两层运行时方案（VC-LTL + YY-Thunks）与渲染基线为什么必须停在 3.119.4，见：[让 .NET 11 NativeAOT 跑在 Windows 7 x64 上](/2026/11/vex-win7-nativeaot-compat)。

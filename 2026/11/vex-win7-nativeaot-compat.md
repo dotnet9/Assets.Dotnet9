@@ -1,9 +1,9 @@
 ---
-title: "Vex 2.2.0.0：让 .NET 11 NativeAOT 跑在 Windows 7 x64 上"
+title: "让 .NET 11 NativeAOT 跑在 Windows 7 x64 上"
 slug: vex-win7-nativeaot-compat
-description: ".NET 11 NativeAOT 在 Win7 上启动报丢失 api-ms-win-core-synch-l1-2-0.dll——用 PE 导入表定位根因，VC-LTL + YY-Thunks + 105KB 垫片三层方案解决"
+description: ".NET 11 NativeAOT 在 Win7 上启动报丢失 api-ms-win-core-synch-l1-2-0.dll——用 PE 导入表定位根因：VC-LTL 换 CRT、YY-Thunks 配载 Win8+ API，渲染基线停在 SkiaSharp 3.119.4（4.x 在未打补丁的 Win7 上初始化不了 DirectWrite）。"
 date: 2026-11-21 20:12:00
-lastmod: 2026-11-21 23:35:14
+lastmod: 2026-12-11 00:50:00
 cover: 2026/11/vex-win7-nativeaot-compat-cover.svg
 categories:
   - .NET
@@ -17,25 +17,21 @@ tags:
   - Avalonia
 ---
 
-Vex 主分支用 .NET 11 NativeAOT 发布 win-x64——单文件、启动快、用户机器上不用装任何运行时。代价是老系统跟不上：Windows 7 x64 用户双击 Vex.exe，弹出来的不是主界面，而是一个系统对话框——**丢失 api-ms-win-core-synch-l1-2-0.dll**。静态导入由加载器在进程第一行代码运行前解析，找不到就直接终止，主界面长什么样，用户没机会见。
+Vex 主分支用 .NET 11 NativeAOT 发布 win-x64——单文件、启动快、用户机器上不用装任何运行时。代价是老系统跟不上：Windows 7 x64 用户双击 Vex.exe，报「丢失 api-ms-win-core-synch-l1-2-0.dll」，连主界面都没见过。
 
-这个缺失的 DLL 并不是一个真实文件。`api-ms-` 前缀的名字来自 Windows 8 引入的 **API Set** 机制：程序声明一个"契约名"，加载器按系统内置的映射表把它翻译成真正的系统 DLL。Win8 之后的映射表里有 `api-ms-win-core-synch-l1-2-0` 这一条，Win7 的表里压根没有这个契约，加载器只能报"丢失"。网上流传的老药方是装 [KB2999226](https://support.microsoft.com/help/2999226)，但那个补丁补的是 UCRT（`api-ms-win-crt-*` 一族），管不到这一条。
-
-此前 Win7 用户唯一的选择是一条冻结的 win7-archive 分支（.NET 10 + 旧 SkiaSharp），停在 1.20.1.0，与主线的功能差距只增不减，也不再维护。这次 V2.2.0.0 把兼容做回主线：**CRT 换轨、新系统 API 走 thunk、预编译库加垫片，三层各解决一段**。下面按我排查和动手的顺序讲。
+这个缺失的 DLL 并不是一个真实文件。`api-ms-` 前缀的名字来自 Windows 8 引入的 **API Set** 机制：程序声明一个"契约名"，加载器按系统内置的映射表把它翻到真正实现。Win7 的映射表里没有这个契约，加载器直接终止进程——静态导入在第一行代码运行前解析，失败就没有然后。
 
 ## 根因定位：PE 导入表
 
-报错只告诉你缺哪个模块，"是谁把它引进来的"要靠证据。我写了个 Python 脚本，把 Vex.exe 和目录下全部 DLL 的 PE 导入表逐模块扫了一遍，专盯 Win8+ 才有的函数名。结果三个模块静态引入了 `WaitOnAddress` / `WakeByAddressSingle`：
+报错只告诉你缺哪个模块，「谁把它引进来的」要靠证据。做法是逐模块扫描 exe 和全部 DLL 的 PE 导入表，逐项对比版本差异：
 
-1. **Vex.exe 本体**——.NET 11 AOT 运行时 PAL（平台抽象层）的线程等待原语；
-2. **libSkiaSharp.dll**——SkiaSharp 官方预编译，Avalonia 的渲染引擎；
-3. **av_libglesv2.dll**——GLES 加载器，渲染链路的另一环。
+1. **Vex.exe 本体**——.NET 11 AOT 运行时 PAL（平台抽象层）静态引入 Win8+ 的 `WaitOnAddress` / `WakeByAddressSingle`（线程等待原语，.NET 的锁靠它实现）。微软官方对 .NET 的 Windows 门槛已抬到 Windows 10（.NET 8 起），AOT 运行时不再为老系统保留兼容路径——这不是某次升级引入的回归，是用这个运行时的固有关联；
+2. **渲染库版本**——SkiaSharp 4.x 的 libSkiaSharp.dll 同样静态导入这个 api-set；停在 3.119.4 则没有（为什么必须停在 3.119.4，见下文，原因比导入表更深一层）；
+3. **av_libglesv2.dll**（ANGLE 加载器）——仍有一条该 api-set 的导入，但它由 Avalonia 在运行时按渲染模式加载，不在进程启动的静态导入链上；加载失败时 Avalonia 的默认顺序 AngleEgl → Software 会回退软件渲染，界面一致，代价是 Win7 上没有 GPU 加速。
 
-我又对比了 v2.1.0.1 与 v2.1.0.2 的导入表，逐项一致——**这不是某次升级引入的回归，而是 .NET AOT 运行时的固有关联**。微软对 .NET 的 Windows 门槛从 .NET 8 起就抬到了 Windows 10（见[官方系统要求](https://learn.microsoft.com/dotnet/core/install/windows)），AOT 运行时不再为老系统保留兼容路径，PAL 直接静态链接新系统的同步原语。只要用这个运行时，导入表里就有它，链接期之外无从回避。
+## 两层方案：主程序的两类依赖
 
-## 三层方案
-
-三层各管一段：主程序的 CRT、主程序的新系统 API、预编译库的新系统 API。
+主程序 exe 的依赖分两类，各用一个工具解决。
 
 ### 第一层：VC-LTL 5.3.1，CRT 换回 Win7 自带的那份
 
@@ -54,67 +50,38 @@ CRT 换完，运行时 PAL 还静态引用着 `WaitOnAddress` 这类 Win8+ 函�
 
 两层叠加后，主程序导入表里的 api-ms 清零（实测）。
 
-### 第三层：垫片 DLL，预编译库管不到的部分
+## 渲染基线：必须停在 SkiaSharp 3.119.4
 
-VC-LTL 和 YY-Thunks 只作用在自己参与链接的模块上。libSkiaSharp.dll 和 av_libglesv2.dll 是官方预编译的二进制，既不能重链 CRT，也塞不进 thunk——它们导入表里的 `api-ms-win-core-synch-l1-2-0` 原样保留。
+Avalonia 12.2.1 自己的依赖基线就是 SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3，但传递依赖会把它悄悄抬走：Svg.Skia 自 5.2.0 起最低要求 SkiaSharp 4.148.0（Svg.Controls.Skia.Avalonia 自 12.0.0.14 起跟随 5.2 系）。而 4.x 有两层问题，第二层在纯净 Win7 上是致命的：
 
-办法是自己写一个**同名垫片 DLL**（105KB），顶到这个名字上。导出函数名与系统 API 一致，shim.def 做映射：
+- **导入表多一条 api-set**：Win7 报「丢失 api-ms-win-core-synch-l1-2-0.dll」；
+- **加载方式变更**：反汇编 17 个版本的 libSkiaSharp.dll，3.x 用普通 `LoadLibraryW` 加载 dwrite.dll；4.x（4.148.0～4.159.0 全部）改用 `LoadLibraryExW(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)` 且无回退。微软文档标注该标志在 Win7 上需要 [KB2533623](https://support.microsoft.com/kb/2533623)（后由 KB3063858 取代），全新安装的 SP1 没有——DirectWrite 加载失败，Skia 的字体管理器返回 NULL，SkiaSharp 对空句柄取值，启动即崩（`SKTypeface.get_Default` 空引用）。
 
-```c
-LIBRARY api-ms-win-core-synch-l1-2-0
-EXPORTS
-    WaitOnAddress = shim_wait
-    WakeByAddressSingle = shim_wake_one
-    WakeByAddressAll = shim_wake_all
+第二个问题没有任何用户态的绕法：加载调用在官方预编译二进制里，搜索标志不被系统支持就是失败。所以 Vex 把 Svg.Skia 钉在 5.1.1（Svg.Controls.Skia.Avalonia 钉在 12.0.0.13，最后一个基于 5.1.1 的版本），随 Avalonia 解析出 SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3——这两个版本的原生库不导入 api-set，静态导入全部是 Win7 自带模块。约束和原因写在 build/Versions.props 的注释里，防止后续升级无感地带走兼容性。
+
+「装过 WebView2 的机器上 4.x 也能跑」是个诊断陷阱：WebView2 的 Win7 前置更新恰好补齐了 KB2533623 这块，崩溃只在纯净系统上现形。判断一台 Win7 有没有这个前提，在 PowerShell 里查 kernel32 是否导出 `AddDllDirectory` 即可：
+
+```powershell
+Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr AddDllDirectory(string p);'
+try { [void][W.K]::AddDllDirectory('C:\Windows'); 'KB2533623/KB3063858: present' }
+catch [System.EntryPointNotFoundException] { 'KB2533623/KB3063858: MISSING' }
 ```
-
-`WaitOnAddress` 的语义一句话讲清：**盯住一块内存，值变了就醒**。调用方给出地址和比较值，当前值一致就睡、不一致立刻返回；别的线程改了这块内存，就把睡着的人叫醒（[官方文档](https://learn.microsoft.com/windows/win32/api/synchapi/nf-synchapi-waitonaddress)）。.NET 运行时在 Windows 上实现锁，靠的就是这套原语。
-
-Win7 没有这套 API，但有 SRWLOCK 和 CONDITION_VARIABLE——Win7 自带的老原语，足够拼出同样的语义。整个垫片约 100 行 C：全局一把 SRWLOCK 保护 64 个等待块，等待方锁内比对，没变就带着剩余超时睡在条件变量上，被唤醒后回循环重新比对：
-
-```c
-BOOL woke = SleepConditionVariableSRW(&blk->cv, &gate, remaining, 0);
-blk->waiters--;
-if (blk->waiters == 0) blk->used = FALSE;
-ReleaseSRWLockExclusive(&gate);
-if (!woke) return FALSE;
-```
-
-唤醒方按地址找到等待块，`WakeConditionVariable` 唤一个、`WakeAllConditionVariable` 唤全部，对应 `WakeByAddressSingle` / `WakeByAddressAll`。垫片自身只依赖 kernel32，导入表 77 个函数全是 Win7 原生导出——它自己不会引入新的兼容问题。完整实现在仓库 `native/win7-shim/synch_shim.c`。
-
-## 垫片放哪：一个文件伺候两代加载器
-
-垫片放 exe 同目录，靠两代加载器的一条分叉同时伺候两边：
-
-- **Windows 8+**：导入名先经 API Set schema 翻译再落到物理 DLL，exe 目录里的同名文件根本不参与解析——本机 Win11 带着垫片实测运行正常；
-- **Windows 7**：schema 里没有这个契约，加载器退回标准搜索顺序，exe 同目录排第一，正好命中垫片。
-
-好处是不用判断系统版本——加载器自己会分叉。复制也不需要手动，Vex.csproj 里一个 Content 项限定 Windows RID，构建、发布输出连同 publish 脚本与 CI 全部自动带上：
-
-```xml
-<Content Include="..\..\native\win7-shim\api-ms-win-core-synch-l1-2-0.dll"
-         CopyToOutputDirectory="PreserveNewest"
-         Link="api-ms-win-core-synch-l1-2-0.dll"
-         Condition="'$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == 'win-x86' or '$(RuntimeIdentifier)' == ''" />
-```
-
-Condition 把 linux、macOS 的 RID 排除在外，非 Windows 发布不含这个 DLL。只有改 `synch_shim.c` 时才需要重跑 native/win7-shim/build.cmd 重新预构建。
 
 ## 验证
 
 三道验证收尾：
 
-- **PE 导入表扫描**：Vex.exe 与垫片合计 0 个 `api-ms-win-core-synch-l1-2-0` 导入——主程序的两处由 VC-LTL 与 YY-Thunks 消掉，libSkiaSharp / av_libglesv2 残留的两条由垫片接住；
-- **Win11 冒烟**：AOT 发布产物带垫片，`--verify-ui` 64 次渲染零操作错误——新系统路径没有被兼容改动碰坏；
-- **Win7 x64 真机**：启动进入主界面（用户实测确认）。
+- **PE 导入表扫描**：Vex.exe 的 api-ms 导入由 VC-LTL 与 YY-Thunks 消掉；随包原生库（libSkiaSharp 3.119.4 / libHarfBuzzSharp 8.3.1.3）静态导入全部是 Win7 自带模块；
+- **Win11 冒烟**：AOT 发布产物 `--verify-ui` 64 次渲染零操作错误——新系统路径没有被兼容改动碰坏；
+- **Win7 x64 真机**：全新安装、未打任何补丁的 SP1 虚拟机安装启动进入主界面（用户实测确认）。
 
-本地门禁 scripts/verify-release.ps1 与 CI 同源，此后每次推 tag 前都会重复整套 Win11 侧验证；Win7 真机验收随版本发布由用户实测覆盖。
+## 收尾
 
-win7-archive 分支随后正式删除，文档口径同步更新——主线已经兼容，冻结分支没有存在的理由。
+win7-archive 分支（.NET 10 + 旧 SkiaSharp 的冻结线，停在 1.20.1.0）正式删除——主线已兼容，冻结分支没有存在的理由。
 
 一条主线，从 Win7 跑到 Win11，维护成本回到一份代码。
 
-延伸阅读：此前《[Windows 7 上的 .NET Native AOT 启动崩溃：别先怪字体，先对齐渲染依赖](/2026/09/dotnet-native-aot-win7-skia-dependency)》靠对齐 SkiaSharp 等渲染依赖版本解决了当时的崩溃。本文的三层方案（VC-LTL + YY-Thunks + 垫片 DLL）替代了那条“冻结 NuGet 包版本”的路线——.NET 11 NativeAOT 无需降级依赖即可兼容 Win7。
+延伸阅读：此前《[Windows 7 上的 .NET Native AOT 启动崩溃：别先怪字体，先对齐渲染依赖](/2026/09/dotnet-native-aot-win7-skia-dependency)》记录了另一次同症状的崩溃——那次是渲染依赖版本没对齐。两件事合起来是同一句话：桌面应用的 Win7 兼容 = 运行时两层（VC-LTL + YY-Thunks）+ 渲染基线（SkiaSharp 3.119.4），三者缺一不可，且渲染基线必须钉住，传递依赖随时会把它抬走。
 
 ---
 
