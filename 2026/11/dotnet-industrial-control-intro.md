@@ -4,7 +4,6 @@ slug: dotnet-industrial-control-intro
 description: 工控入门第一课：上位机与 PLC 大白话
 date: 2026-11-16 00:00:00
 lastmod: 2026-11-16 00:00:00
-cover: ""
 categories:
 - .NET
 tags:

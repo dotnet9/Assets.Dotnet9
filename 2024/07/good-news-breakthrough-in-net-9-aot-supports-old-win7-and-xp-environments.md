@@ -289,4 +289,4 @@ XP 需要链接 YY-Thunks，参考链接：https://github.com/Chuyu-Team/YY-Thun
 
 或扫站长微信(`codewf`，备注`加群`)加入微信技术交流群：
 
-![](site/wechatowner.jpg)
+![](wechatowner.jpg)
