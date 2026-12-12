@@ -1,10 +1,12 @@
 ---
-title: "4 天三关三开：一个虚拟化开关的生死"
+title: "11/37 · 4 天三关三开：虚拟化开关的生死"
 slug: vex-reading-virtualization-arc
 description: "一个布尔默认值，4 天里改了 6 次。长文档阅读的虚拟化为什么关了又开、开了又关？这篇按提交史复盘 Vex 的三关三开：空白带、巨文档成本、落点精度各是一关，按类型估高与离屏保留预算把它们逐一拆掉，最后连配置开关一起退役。"
 date: 2026-12-04 07:10:00
 lastmod: 2026-12-06 16:00:00
 cover: 2026/12/vex-reading-virtualization-arc-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Vex
@@ -14,7 +16,7 @@ tags:
   - 性能优化
   - C#
   - UI 虚拟化
-draft: true
+draft: false
 ---
 
 ![封面](vex-reading-virtualization-arc-cover.svg)

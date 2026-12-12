@@ -1,10 +1,12 @@
 ---
-title: "把手、指示线、一步撤销：块拖拽排序的漫画解剖"
+title: "13/37 · 块拖拽排序：漫画解剖"
 slug: vex-block-drag-reorder
 description: "Notion 式块拖拽在 Avalonia 里没有现成方案。11 拍手绘漫画讲完块拖拽的一生——包括它出生即死、躺了 15 天无人发现的剧情。所有帧来自真实录制，所有代码都在它该出现的那一拍。"
 date: 2026-12-06 18:30:00
 lastmod: 2026-12-06 18:30:00
 cover: 2026/12/vex-block-drag-reorder-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Vex
@@ -13,7 +15,7 @@ tags:
   - Markdown
   - C#
   - UI 交互
-draft: true
+draft: false
 ---
 
 Vex 的即时编辑里，长文档的段落一直靠剪切粘贴换位置。去年 11 月我们写过一个块拖拽：悬停出把手、拖动出指示线、松手落位、Ctrl+Z 随时弹回——145 行，一次提交。

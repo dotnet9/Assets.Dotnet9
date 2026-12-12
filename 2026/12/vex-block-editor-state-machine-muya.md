@@ -1,10 +1,12 @@
 ---
-title: "块编辑状态机：Typora 式即时编辑的模型层"
+title: "09/37 · 块编辑状态机：即时编辑的模型层"
 slug: vex-block-editor-state-machine-muya
 description: "Typora 式即时编辑的模型层是一个块级状态机：回车拆块、退格合并降级、块首标记转换、围栏补全、有序列表编号自动递增。Vex 把它做成零 UI 依赖的纯逻辑层（语义对齐 Mark Text 的 muya），键盘矩阵用纯模型单测钉死。讲清焦点指令的设计、标记清理的不变式，和 IME 下按键归一化的坑。"
 date: 2026-12-01 06:02:00
 lastmod: 2026-12-01 19:40:00
 cover: 2026/12/vex-block-editor-state-machine-muya-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Vex
@@ -14,7 +16,7 @@ tags:
   - C#
   - 即时编辑
   - 状态机
-draft: true
+draft: false
 ---
 
 ![封面](vex-block-editor-state-machine-muya-cover.svg)

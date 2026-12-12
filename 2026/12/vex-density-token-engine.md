@@ -1,10 +1,12 @@
 ---
-title: "界面要紧凑还是宽松？一个开关全换"
+title: "15/37 · 界面要紧凑还是宽松？一个开关全换"
 slug: vex-density-token-engine
-description: "点一下「紧凑」，全应用 278 处引用一次广播同步换装。9 张手绘插画讲完 Avalonia 资源系统：DynamicResource 是直播不是拍照、SetItems 把 112 次赋值合并成一次广播、资源槽是类型化的储物柜，以及三个我们亲手踩出来的坑。"
+description: "点一下「紧凑」，全应用 278 处引用一次广播同步换装。9 张插画讲完 Avalonia 资源系统：DynamicResource 是直播不是拍照、SetItems 把 112 次赋值合并成一次广播、资源槽是类型化的储物柜，以及三个我们亲手踩出来的坑。"
 date: 2026-12-08 06:10:00
 lastmod: 2026-12-08 06:44:00
 cover: 2026/12/vex-density-token-engine-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Avalonia
@@ -12,7 +14,7 @@ tags:
   - Avalonia
   - C#
   - UI
-draft: true
+draft: false
 ---
 
 我们有一个桌面应用，外观菜单里有个不起眼的三档开关：紧凑、正常、宽松。

@@ -1,10 +1,12 @@
 ---
-title: "8 小时 42 分：快拖骨架模式的死亡报告"
+title: "12/37 · 8 小时 42 分：快拖骨架之死"
 slug: vex-fast-drag-skeleton-postmortem
 description: "为了治巨文档拖滚动条的假死，Vex 加过一个「快拖骨架模式」。可它的覆盖层只活了 8 小时 42 分，正确的修补只活了 7 小时 27 分，冻结逻辑却在仓库里潜伏了 26 小时 43 分，并且原样发进了正式版。这篇按提交史逐个比对文件内容，复盘它怎么出生、怎么确诊、怎么被误杀，残骸又为什么能活过两次撤销。"
 date: 2026-12-06 16:00:00
 lastmod: 2026-12-06 16:00:00
 cover: 2026/12/vex-fast-drag-skeleton-postmortem-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Vex
@@ -14,7 +16,7 @@ tags:
   - 性能优化
   - C#
   - UI 虚拟化
-draft: true
+draft: false
 ---
 
 ![封面](vex-fast-drag-skeleton-postmortem-cover.svg)

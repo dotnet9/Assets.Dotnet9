@@ -1,10 +1,12 @@
 ---
-title: "AOT 之后，FileSystemWatcher 罢工了"
+title: "14/37 · AOT 之后，FileSystemWatcher 罢工了"
 slug: vex-nativeaot-file-watcher-fingerprint-polling
-description: "NativeAOT 发布后，程序会在用户保存文件的瞬间随机消失——fail-fast、无托管栈、无法复现。11 张手绘插画讲完这个坑：怎么定位、怎么查证、怎么止损，以及实测数字。"
+description: "NativeAOT 发布后，程序会在用户保存文件的瞬间随机消失——fail-fast、无托管栈、无法复现。11 张插画讲完这个坑：怎么定位、怎么查证、怎么止损，以及实测数字。"
 date: 2026-12-07 05:45:00
 lastmod: 2026-12-08 06:10:00
 cover: 2026/12/vex-nativeaot-file-watcher-fingerprint-polling-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - NativeAOT
@@ -12,7 +14,7 @@ tags:
   - NativeAOT
   - C#
   - FileSystemWatcher
-draft: true
+draft: false
 ---
 
 我们有一个 .NET 桌面应用，NativeAOT 发布：启动即满速、单文件、内存减半。

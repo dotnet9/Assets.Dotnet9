@@ -1,10 +1,12 @@
 ---
-title: "Markdown 编辑器每键 22× 提速：脏块回写替代全文序列化"
+title: "05/37 · 打字每键 22× 提速：脏块回写"
 slug: vex-editor-dirty-block-writeback
 description: "长文档打字卡的根因不在解析端，在回写端——每键把整篇 Markdown 从块模型序列化两遍。改成只重算被编辑的脏块片段拼回缓存全文，229KB 文档每键 1.76ms 降到 0.08ms，内存分配降 14×"
 date: 2026-11-22 10:30:00
 lastmod: 2026-12-01 06:40:00
-cover: 2026/11/vex-editor-dirty-block-writeback-cover.svg
+cover: 2026/11/vex-editor-dirty-block-writeback-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Vex
@@ -13,7 +15,7 @@ tags:
   - Markdown
   - 性能优化
   - C#
-draft: true
+draft: false
 ---
 
 Vex 的即时编辑模式里，几百段的文档连续打字，跟手程度肉眼可见地往下掉。当时的基线测量，输入延迟 P95 在 45ms 上下，长文档峰值能摸到 186ms——键盘敲下去，字要迟一会儿才出现。

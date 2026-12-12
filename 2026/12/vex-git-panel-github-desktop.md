@@ -1,10 +1,12 @@
 ---
-title: "1 个按钮，4 种命运：复刻 GitHub Desktop 的 Git 面板"
+title: "10/37 · 1 个按钮 4 种命运：复刻 Git 面板"
 slug: vex-git-panel-github-desktop
 description: "GitHub Desktop 的同步按钮只有一个，却随仓库状态在发布、推送、拉取、获取四种命运间切换——UI 是仓库状态的纯函数。Vex 用 LibGit2Sharp 把这套契约搬进 Avalonia：四态状态机、七态文件徽章、网络 IO 全后台，NativeAOT 下 Diff 崩溃改托管 Myers diff。"
 date: 2026-12-02 06:02:00
 lastmod: 2026-12-02 06:39:00
 cover: 2026/12/vex-git-panel-github-desktop-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Vex
@@ -15,7 +17,7 @@ tags:
   - C#
   - GitHub Desktop
   - NativeAOT
-draft: true
+draft: false
 ---
 
 ![封面](vex-git-panel-github-desktop-cover.svg)

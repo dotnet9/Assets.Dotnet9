@@ -1,10 +1,12 @@
 ---
-title: "让 .NET 11 NativeAOT 跑在 Windows 7 x64 上"
+title: "04/37 · .NET 11 AOT 跑上 Windows 7"
 slug: vex-win7-nativeaot-compat
 description: ".NET 11 NativeAOT 在 Win7 上启动报丢失 api-ms-win-core-synch-l1-2-0.dll——用 PE 导入表定位根因：VC-LTL 换 CRT、YY-Thunks 配载 Win8+ API，渲染基线停在 SkiaSharp 3.119.4（4.x 在未打补丁的 Win7 上初始化不了 DirectWrite）。"
 date: 2026-11-21 20:12:00
 lastmod: 2026-12-11 00:50:00
-cover: 2026/11/vex-win7-nativeaot-compat-cover.svg
+cover: 2026/11/vex-win7-nativeaot-compat-cover.png
+albums:
+  - "Vex 系列"
 categories:
   - .NET
   - Vex
@@ -15,6 +17,7 @@ tags:
   - VC-LTL
   - YY-Thunks
   - Avalonia
+draft: false
 ---
 
 Vex 主分支用 .NET 11 NativeAOT 发布 win-x64——单文件、启动快、用户机器上不用装任何运行时。代价是老系统跟不上：Windows 7 x64 用户双击 Vex.exe，报「丢失 api-ms-win-core-synch-l1-2-0.dll」，连主界面都没见过。
